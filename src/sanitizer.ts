@@ -16,12 +16,15 @@ export interface RewriteResult {
  * Sanitizer applies ordered rewrite rules to chat completion request bodies.
  *
  * Design:
- *  - Only OpenAI-style `messages[].content` is rewritten.
+ *  - Rewrites `messages[].content` and `messages[].reasoning_content`.
  *  - Rules match by exact substring (String.indexOf); replacement is literal.
- *  - `content` may be a string OR an array of content parts (vision style);
- *    both shapes are handled. Non-string content (e.g. image_url) is skipped.
+ *  - Each field may be a string OR an array of content parts (vision style);
+ *    both shapes are handled. Non-text parts (e.g. image_url) are skipped.
  *  - Stats are recorded per rule id for the dashboard.
  */
+
+/** Message fields that carry model-visible text and can be rewritten. */
+const REWRITABLE_FIELDS = ['content', 'reasoning_content'] as const;
 export class Sanitizer {
   private stats: StatsMap = {};
 
@@ -70,46 +73,64 @@ export class Sanitizer {
 
     for (const msg of messages) {
       if (!msg || typeof msg !== 'object') continue;
-      const role = (msg as { role?: unknown }).role;
-      const content = (msg as { content?: unknown }).content;
-      if (typeof content === 'string') {
-        const res = this.applyRulesToString(content, role, activeRules);
+      const record = msg as Record<string, unknown>;
+      const role = record.role;
+      for (const field of REWRITABLE_FIELDS) {
+        const res = this.rewriteField(record[field], role, activeRules, fired);
         if (res.changed) {
-          (msg as { content?: unknown }).content = res.value;
-          changed = true;
-          for (const id of res.fired) {
-            if (!fired.includes(id)) fired.push(id);
-          }
-        }
-      } else if (Array.isArray(content)) {
-        // OpenAI vision/multipart content: [{type:"text", text:"..."}, ...]
-        let partChanged = false;
-        const newContent = content.map((part) => {
-          if (
-            part &&
-            typeof part === 'object' &&
-            (part as { type?: unknown }).type === 'text' &&
-            typeof (part as { text?: unknown }).text === 'string'
-          ) {
-            const res = this.applyRulesToString((part as { text: string }).text, role, activeRules);
-            if (res.changed) {
-              partChanged = true;
-              for (const id of res.fired) {
-                if (!fired.includes(id)) fired.push(id);
-              }
-              return { ...part, text: res.value };
-            }
-          }
-          return part;
-        });
-        if (partChanged) {
-          (msg as { content?: unknown }).content = newContent;
+          record[field] = res.value;
           changed = true;
         }
       }
     }
 
     return { changed, body, firedRuleIds: fired };
+  }
+
+  /**
+   * Apply rules to one text-bearing field: either a plain string, or an array
+   * of content parts (`[{type:"text", text:"..."}, ...]`). Other shapes are
+   * returned untouched.
+   */
+  private rewriteField(
+    value: unknown,
+    role: unknown,
+    rules: RewriteRule[],
+    fired: string[],
+  ): { changed: boolean; value: unknown } {
+    if (typeof value === 'string') {
+      const res = this.applyRulesToString(value, role, rules);
+      if (!res.changed) return { changed: false, value };
+      for (const id of res.fired) {
+        if (!fired.includes(id)) fired.push(id);
+      }
+      return { changed: true, value: res.value };
+    }
+
+    if (!Array.isArray(value)) return { changed: false, value };
+
+    // OpenAI vision/multipart content: [{type:"text", text:"..."}, ...]
+    let partChanged = false;
+    const newValue = value.map((part) => {
+      if (
+        part &&
+        typeof part === 'object' &&
+        (part as { type?: unknown }).type === 'text' &&
+        typeof (part as { text?: unknown }).text === 'string'
+      ) {
+        const res = this.applyRulesToString((part as { text: string }).text, role, rules);
+        if (res.changed) {
+          partChanged = true;
+          for (const id of res.fired) {
+            if (!fired.includes(id)) fired.push(id);
+          }
+          return { ...part, text: res.value };
+        }
+      }
+      return part;
+    });
+
+    return partChanged ? { changed: true, value: newValue } : { changed: false, value };
   }
 
   private applyRulesToString(

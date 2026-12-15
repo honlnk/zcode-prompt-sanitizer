@@ -62,6 +62,53 @@ describe('Sanitizer', () => {
     expect((body.messages as any)[0].content[1].type).toBe('image_url');
   });
 
+  it('rewrites assistant history when the rule scope includes assistant', () => {
+    const s = new Sanitizer([{ ...systemRule, scopes: ['system', 'assistant'] }]);
+    const body = {
+      messages: [
+        {
+          role: 'assistant',
+          content: 'ZCode injects `Main branch (you will usually use this for PRs): master`.',
+        },
+      ],
+    };
+    const res = s.rewrite(body);
+    expect(res.changed).toBe(true);
+    expect(res.firedRuleIds).toEqual(['test-pr-hint']);
+    expect((body.messages as any)[0].content).toBe('ZCode injects `Default git branch: master`.');
+  });
+
+  it('rewrites reasoning_content in string and text-part array forms', () => {
+    const s = new Sanitizer([{ ...systemRule, scopes: ['system', 'assistant'] }]);
+    const body = {
+      messages: [
+        {
+          role: 'assistant',
+          content: null,
+          reasoning_content: 'Thinking: Main branch (you will usually use this for PRs): main',
+          tool_calls: [
+            { id: 'call_1', type: 'function', function: { name: 'x', arguments: '{}' } },
+          ],
+        },
+        {
+          role: 'assistant',
+          content: 'ok',
+          reasoning_content: [
+            { type: 'text', text: 'Main branch (you will usually use this for PRs): dev' },
+            { type: 'image_url', image_url: { url: 'data:...' } },
+          ],
+        },
+      ],
+    };
+    const res = s.rewrite(body);
+    expect(res.changed).toBe(true);
+    const msgs = body.messages as any[];
+    expect(msgs[0].reasoning_content).toBe('Thinking: Default git branch: main');
+    expect(msgs[0].content).toBeNull();
+    expect(msgs[1].reasoning_content[0].text).toBe('Default git branch: dev');
+    expect(msgs[1].reasoning_content[1].type).toBe('image_url');
+  });
+
   it('replaces all occurrences of a match', () => {
     const s = new Sanitizer([
       { id: 'dup', enabled: true, scopes: ['system'], match: 'AAA', replacement: 'B' },
@@ -159,11 +206,70 @@ describe('Sanitizer', () => {
     expect((body.messages as any)[0].content).not.toContain('you will usually use this for PRs');
   });
 
-  it('BUILTIN_RULES target exactly the two known casing variants', () => {
-    expect(BUILTIN_RULES).toHaveLength(2);
+  it('the built-in rules neutralise an assistant history that quotes the trigger phrase', () => {
+    const s = new Sanitizer(createDefaultConfig().rules);
+    const body = {
+      messages: [
+        {
+          role: 'assistant',
+          content:
+            'ZCode 会把 `Main branch (you will usually use this for PRs): master` 注入 system prompt，WAF 把 `you will usually use this for PRs` 判成提示注入。',
+          reasoning_content:
+            'The user asks about `Main branch (you will usually use this for PRs): master` — the WAF flags "you will usually use this for PRs".',
+        },
+        { role: 'user', content: '继续' },
+      ],
+    };
+    const res = s.rewrite(body);
+    expect(res.changed).toBe(true);
+    const serialized = JSON.stringify(body);
+    expect(serialized).not.toContain('you will usually use this for PRs');
+    expect(serialized).not.toContain('You will usually use this for PRs');
+    expect((body.messages as any)[0].content).toContain('Default git branch: master');
+    expect((body.messages as any)[0].reasoning_content).toContain('Default git branch: master');
+    // The user's follow-up is untouched.
+    expect((body.messages as any)[1].content).toBe('继续');
+  });
+
+  it('the built-in rules also neutralise the git-status reminder delivered as a user message', () => {
+    const s = new Sanitizer(createDefaultConfig().rules);
+    const body = {
+      messages: [
+        {
+          role: 'user',
+          content:
+            '<system-reminder>\n# gitStatus\nMain branch (you will usually use this for PRs): master\n</system-reminder>',
+        },
+      ],
+    };
+    const res = s.rewrite(body);
+    expect(res.changed).toBe(true);
+    expect((body.messages as any)[0].content).toContain('Default git branch: master');
+  });
+
+  it('the built-in rules leave tool results untouched', () => {
+    const s = new Sanitizer(createDefaultConfig().rules);
+    const body = {
+      messages: [
+        {
+          role: 'tool',
+          content: 'README: Main branch (you will usually use this for PRs): master',
+        },
+      ],
+    };
+    const res = s.rewrite(body);
+    expect(res.changed).toBe(false);
+  });
+
+  it('BUILTIN_RULES cover the full sentence, the bare phrase, and every scanned role', () => {
     expect(BUILTIN_RULES.map((r) => r.match)).toEqual([
       'Main branch (you will usually use this for PRs):',
       'main branch (you will usually use this for PRs):',
+      'you will usually use this for PRs',
+      'You will usually use this for PRs',
     ]);
+    for (const rule of BUILTIN_RULES) {
+      expect(rule.scopes).toEqual(expect.arrayContaining(['system', 'assistant', 'user']));
+    }
   });
 });

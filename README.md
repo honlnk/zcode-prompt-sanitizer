@@ -2,7 +2,7 @@
 
 A local reverse proxy that **sanitizes ZCode-injected prompt fragments before they reach third-party API providers**, preventing WAF false positives that block legitimate coding requests.
 
-[![Tests](https://img.shields.io/badge/tests-36%20passing-brightgreen)](#testing)
+[![Tests](https://img.shields.io/badge/tests-98%20passing-brightgreen)](#testing)
 
 ## The problem
 
@@ -18,20 +18,34 @@ Main branch (you will usually use this for PRs): master
 
 The provider's WAF pattern-matches `"you will usually use this for PRs"` as a prompt-injection / jailbreak attempt and rejects the whole request before it ever reaches the model (you can confirm this: blocked requests report `tokens = 0`).
 
+**History poisoning (Tencent error 11128).** Tencent's channel gate
+(`copilot.tencent.com`) checks `system` **and** `assistant` messages for the
+fingerprint. If a model reply — or its `reasoning_content` — quotes the git
+hint (e.g. while explaining this very bug), that phrase is replayed in the
+conversation history on every later turn, and every subsequent request in
+that session is rejected with HTTP 400 / code `11128` ("Illegal API
+invocation from an unapproved channel", non-retryable). The sanitizer must
+therefore also rewrite `assistant` history and `reasoning_content`, not just
+the original injection site. ZCode 4.x additionally delivers the git-status
+system-reminder as a `user` message.
+
 ## The solution
 
 `zcode-prompt-sanitizer` runs as a **local reverse proxy** between ZCode and your provider. It:
 
 1. Intercepts outgoing chat-completion requests.
-2. **Rewrites** the injected fragments that trigger WAF (configurable, substring-based, applied to `system`-role content by default).
+2. **Rewrites** the fragments that trigger the WAF (configurable, substring-based, applied to `system`, `assistant` and `user` messages by default, in both `content` and `reasoning_content`).
 3. Forwards the cleaned request to the real upstream.
 4. Streams the response back verbatim — **SSE chunk-by-chunk, no buffering**.
 
-For the known trigger above, the built-in default rule rewrites it to:
+For the known trigger above, the built-in default rules rewrite it to:
 
 ```
 Default git branch: master
 ```
+
+A bare `you will usually use this for PRs` occurrence (for example an
+assistant reply quoting it) is rewritten to `this is usually used for PRs`.
 
 The model still sees the branch name; the WAF no longer sees the trigger phrase.
 
@@ -50,10 +64,10 @@ zps
 You'll see:
 
 ```
-  🛡  zcode-prompt-sanitizer v0.1.1
+  🛡  zcode-prompt-sanitizer v0.5.0
      Proxy      →  http://127.0.0.1:18790
      Dashboard  →  http://127.0.0.1:18790/__zps__
-     Rules      →  2 active / 2 total
+     Rules      →  4 active / 4 total
      Upstreams  →  none configured (passthrough by Host header)
 ```
 
@@ -170,17 +184,30 @@ upstreams:
 
 rules:
   - id: zcode-git-pr-hint
-    description: Neutralize the git hint that triggers WAF
+    description: Neutralize the git hint that triggers WAF in system, assistant and user messages
     enabled: true
-    scopes: [system]
+    scopes: [system, assistant, user]
     match: "Main branch (you will usually use this for PRs):"
     replacement: "Default git branch:"
+  - id: zcode-git-pr-hint-phrase
+    description: Catch the bare trigger phrase in assistant history / reasoning
+    enabled: true
+    scopes: [system, assistant, user]
+    match: "you will usually use this for PRs"
+    replacement: "this is usually used for PRs"
   - id: redact-internal-token
     enabled: true
     scopes: [system, user]
     match: "INTERNAL-TOKEN-"
     replacement: ""        # empty = delete the match
 ```
+
+> **Note:** a `rules:` list in your config file **replaces** the built-in
+> defaults entirely (it does not merge with them). If you keep a custom
+> `config.yaml`, copy the new default rules over so you get the `assistant`
+> / `user` scopes and the bare-phrase rules. Also make sure each rule's
+> `scopes` includes `assistant` — a rule that is still `[system]` will not fix
+> history poisoning.
 
 ### Rule semantics
 
@@ -194,6 +221,21 @@ rules:
 | `description` | string   | Optional, shown in the dashboard.                                 |
 
 Rules apply **in order**; replacements can chain (rule A's output is visible to rule B in the same pass). **All** occurrences of a match are replaced.
+
+Each rule is applied to every message whose `role` is listed in its `scopes`,
+and to both of these fields on the message: `content` and `reasoning_content`
+(each may be a string or an array of `{type:"text", text}` parts; non-text
+parts are skipped). `tool` results are not included in the built-in rules —
+the upstream gate does not scan them, and they may contain file contents the
+model actually wants to read.
+
+**Why `assistant` matters (error 11128):** Tencent's gateway scans assistant
+history for the same fingerprint as system prompts. Once a reply quotes the
+git hint — including inside `reasoning_content` — every later turn in that
+session fails with HTTP 400, code `11128`, "Illegal API invocation from an
+unapproved channel" (`retryable: false`). Rewriting assistant history and
+reasoning before forwarding keeps the session usable. The built-in ruleset
+leaves `tool` untouched.
 
 ### Request fixes
 
@@ -316,7 +358,8 @@ The dashboard binds to `127.0.0.1` only. As a purely local tool, it intentionall
 ZCode  ──►  [zcode-prompt-sanitizer :18790]  ──►  Provider (e.g. copilot.tencent.com)
                  │
                  ├─ parse JSON body
-                 ├─ apply rewrite rules (system-role content)
+                 ├─ apply rewrite rules (content + reasoning_content,
+                 │    scoped by role: system / assistant / user)
                  ├─ rebuild body
                  └─ forward request ──────────────────────┐
                                                             │
@@ -341,7 +384,7 @@ const sanitizer = new Sanitizer([
   {
     id: 'pr-hint',
     enabled: true,
-    scopes: ['system'],
+    scopes: ['system', 'assistant', 'user'],
     match: 'Main branch (you will usually use this for PRs):',
     replacement: 'Default git branch:',
   },
@@ -367,7 +410,7 @@ See [`src/index.ts`](src/index.ts) for the full export surface.
 ```bash
 npm install
 npm run build         # compile TypeScript
-npm test              # run the 36-test suite
+npm test              # run the 98-test suite
 npm run typecheck     # type-check without emitting
 npm run dev           # watch mode via tsx
 ```
@@ -400,11 +443,11 @@ test/
 
 ## Testing
 
-The test suite (36 tests) covers:
+The test suite (98 tests) covers:
 
-- **Rewrite engine** — exact substring matching, multi-occurrence, empty-replacement deletion, literal (non-regex) matching, scope filtering, vision-style array content, rule chaining, stats.
+- **Rewrite engine** — exact substring matching, multi-occurrence, empty-replacement deletion, literal (non-regex) matching, scope filtering (including `assistant`), `content` and `reasoning_content` in string and text-part array forms, vision-style array content, rule chaining, stats, built-in rules neutralising assistant history quoting the trigger phrase and git-status reminders delivered as user messages, tool results left untouched.
 - **Config** — YAML/JSON loading, default merging, validation errors (duplicate ids, empty matches, invalid scopes, malformed YAML).
-- **Proxy end-to-end** — trigger phrase is rewritten before reaching upstream, user-role content is preserved, SSE streaming verified (chunks arrive incrementally, not buffered), 502 on unreachable upstream, Host-header passthrough fallback.
+- **Proxy end-to-end** — trigger phrase is rewritten before reaching upstream, assistant history + reasoning echoing the phrase are scrubbed (default rules), user-role content with system-only custom rules is preserved, SSE streaming verified (chunks arrive incrementally, not buffered), 502 on unreachable upstream, Host-header passthrough fallback.
 - **Dashboard API** — status, list/add/update/delete/replace rules, validation rejection, HTML serving.
 
 Run with:

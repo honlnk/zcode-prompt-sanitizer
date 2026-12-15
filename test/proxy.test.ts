@@ -209,6 +209,53 @@ describe('proxy end-to-end', () => {
     await running.close();
   });
 
+  it('rewrites the trigger phrase echoed in assistant history and reasoning (default rules)', async () => {
+    let received: any = null;
+    await upstreamClose();
+    const up = await startEchoUpstream((body) => {
+      received = body;
+    });
+    upstreamPort = up.port;
+    upstreamClose = up.close;
+
+    const config: SanitizerConfig = {
+      ...createDefaultConfig(),
+      port: 0,
+      dashboard: { enabled: false, port: 0 },
+      upstreams: { test: { target: `http://127.0.0.1:${upstreamPort}` } },
+    };
+    const running = startServer(config, { configPath: null, quiet: true });
+    await waitForListening(running.proxy);
+    const proxyPort = (running.proxy.address() as any).port;
+
+    const res = await httpRequestAsync(
+      proxyPort,
+      {
+        messages: [
+          {
+            role: 'assistant',
+            content:
+              'It quotes `Main branch (you will usually use this for PRs): master` and "you will usually use this for PRs".',
+            reasoning_content:
+              'WAF flags `Main branch (you will usually use this for PRs): master`.',
+          },
+          { role: 'user', content: '继续' },
+        ],
+      },
+      { 'x-zps-provider': 'test' },
+    );
+
+    expect(res.status).toBe(200);
+    expect(received.messages[0].content).not.toContain('you will usually use this for PRs');
+    expect(received.messages[0].reasoning_content).not.toContain(
+      'you will usually use this for PRs',
+    );
+    expect(received.messages[0].content).toContain('Default git branch: master');
+    expect(received.messages[0].reasoning_content).toContain('Default git branch: master');
+    expect(received.messages[1].content).toBe('继续');
+    await running.close();
+  });
+
   it('streams an SSE response back chunk-by-chunk without buffering', async () => {
     const sse = await startSseUpstream();
     const ssePort = sse.port;

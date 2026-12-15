@@ -433,7 +433,7 @@
         <span class="label-muted">ZCode</span> <span class="arrow">──►</span> [<span class="label-good">sanitizer :18790</span>] <span class="arrow">──►</span> 供应商 (copilot.tencent.com)<br>
         <span class="label-muted">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span> <span class="label-muted">│</span><br>
         <span class="label-muted">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span> <span class="label-muted">├─ 解析 JSON 请求体</span><br>
-        <span class="label-muted">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span> <span class="label-muted">├─ 对 system 消息做精确字符串替换</span><br>
+        <span class="label-muted">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span> <span class="label-muted">├─ 对 content / reasoning_content 做精确字符串替换（按 role 作用域）</span><br>
         <span class="label-muted">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span> <span class="label-muted">├─ 重建请求体并转发</span><br>
         <span class="label-muted">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span> <span class="label-good">└─ SSE 响应逐 chunk 透传，不缓冲</span><br>
         <span class="label-muted">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span> <span class="label-muted">&nbsp;&nbsp;&nbsp;└─ 可选：剥除空 tool_calls / 空 finish_reason（修复思考块碎裂）</span>
@@ -444,7 +444,7 @@
         <div class="feature-card">
           <div class="icon">🛡️</div>
           <h4>精确改写</h4>
-          <p>纯字符串匹配（非正则），只改 system 角色内容，不误改用户消息。可配置 scopes 扩展到其他角色。</p>
+          <p>纯字符串匹配（非正则），同时改写 <code>content</code> 与 <code>reasoning_content</code>。内置规则覆盖 system / assistant / user，防止 assistant 历史复述触发词后整个会话被腾讯网关拒绝（11128）。</p>
         </div>
         <div class="feature-card">
           <div class="icon">⚡</div>
@@ -487,7 +487,7 @@ responseFixes:
     <div class="container">
       <p class="section-title">规则</p>
       <h2>改写规则</h2>
-      <p class="section-desc">规则是纯字符串匹配——在 system 消息内容中搜索 <code>match</code> 子串，替换为 <code>replacement</code>。所有匹配项都会被替换，规则按顺序执行可链式生效。</p>
+      <p class="section-desc">规则是纯字符串匹配——按消息 role 作用域，在 <code>content</code> 和 <code>reasoning_content</code> 中搜索 <code>match</code> 子串，替换为 <code>replacement</code>。所有匹配项都会被替换，规则按顺序执行可链式生效。</p>
 
       <h3>内置默认规则</h3>
       <div class="rule-showcase">
@@ -505,10 +505,28 @@ responseFixes:
           <span class="rule-tag after">安全</span>
           <span class="rule-text">Default git branch:</span>
         </div>
+        <div class="rule-item">
+          <span class="rule-tag before">触发</span>
+          <span class="rule-text">you will usually use this for PRs</span>
+          <span class="rule-arrow">→</span>
+          <span class="rule-tag after">安全</span>
+          <span class="rule-text">this is usually used for PRs</span>
+        </div>
+        <div class="rule-item">
+          <span class="rule-tag before">触发</span>
+          <span class="rule-text">You will usually use this for PRs</span>
+          <span class="rule-arrow">→</span>
+          <span class="rule-tag after">安全</span>
+          <span class="rule-text">This is usually used for PRs</span>
+        </div>
       </div>
 
       <div class="callout callout-info">
         <strong>模型仍能看到分支名：</strong>改写后 <code>Default git branch: master</code> 保留了分支信息，只是去掉了触发 WAF 的句式。功能不受影响。
+      </div>
+
+      <div class="callout callout-info">
+        <strong>为什么规则也作用于 assistant 历史（错误 11128）：</strong>腾讯网关同样扫描 assistant 历史消息。一旦模型回复（包括 <code>reasoning_content</code>）复述了触发短语，该会话之后的每一轮请求都会被以 HTTP 400 / code <code>11128</code>（"Illegal API invocation from an unapproved channel"）拒绝。因此内置规则覆盖 <code>system</code> / <code>assistant</code> / <code>user</code> 三种角色，同时改写 <code>content</code> 与 <code>reasoning_content</code>；<code>tool</code> 结果保持不动。
       </div>
 
       <h3>自定义规则示例</h3>
@@ -522,7 +540,7 @@ rules:
 
   - id: custom-waf-trigger
     enabled: true
-    scopes: [system]
+    scopes: [system, assistant, user]
     match: "某些触发WAF的句子"
     replacement: "安全的表述"</code></pre>
 
@@ -637,6 +655,9 @@ zps --stop     # 优雅停止（通过 pidfile 发送 SIGTERM）</code></pre>
 
       <h3>为什么 ZCode 连接 WorkBuddy 后提示「系统检测到您当前输入的信息存在敏感内容」？</h3>
       <p>这是<strong>腾讯 WAF 的误报</strong>，不是你输入的内容有问题。根因是 ZCode 在 git 项目里发消息时，会自动把 git 上下文拼进 system prompt，其中 <code>"Main branch (you will usually use this for PRs)"</code> 这句被 WAF 模式匹配成 prompt 注入 / 越狱语句，整个请求在网关层就被拦下，模型根本没处理（被拦请求的 <code>tokens = 0</code>）。</p>
+
+      <h3>为什么一个会话里突然每轮都报 11128「Illegal API invocation from an unapproved channel」？</h3>
+      <p>因为此前某条 assistant 回复（或思考内容）里引用了触发词 <code>"you will usually use this for PRs"</code>，这段历史在后续每一轮都会随请求重发，被腾讯网关的通道检测当作提示注入，于是整个会话持续返回 HTTP 400 / code <code>11128</code>（不可重试）。本工具的内置规则会同时改写 assistant 历史与 <code>reasoning_content</code>，把复述的触发短语中性化；如果你是自定义 <code>config.yaml</code>，请确保规则的 <code>scopes</code> 包含 <code>assistant</code>。</p>
 
       <h3>提示「敏感内容」是我自己输入的问题吗？</h3>
       <p>不是。即使用户只输入「你好」，ZCode 实际发出的 prompt 也有 8000+ 字符（大部分是自动注入的 git 上下文）。拦截发生在<strong>注入的上下文</strong>上，与你输入的内容无关——所以在 git 项目里<strong>发任何消息都会被拦截</strong>。</p>
