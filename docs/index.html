@@ -3,24 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ZCode 敏感内容被拦截 / 思考块碎裂刷屏？本地代理修复腾讯 API 兼容问题</title>
-  <meta name="description" content="解决 ZCode 接入腾讯 Copilot / WorkBuddy 的两大问题：报「系统检测到您当前输入的信息存在敏感内容」的 WAF 误拦截，以及思考过程碎成几十段的「思考块碎裂」。本地反向代理自动改写触发审查的 prompt 片段、可选规整 SSE 响应，支持后台守护运行，自带可视化管理台，开源免费。" />
-  <meta name="keywords" content="ZCode,腾讯 Copilot,WorkBuddy,zcode workbuddy,zcode 链接 workbuddy,敏感内容,系统检测到您当前输入的信息存在敏感内容,zcode 敏感内容,WAF 误拦截,内容审查,prompt 改写,git 上下文,prompt 注入误报,you will usually use this for PRs,copilot.tencent.com,本地反向代理,zcode 无法使用,思考块碎裂,思考 持续了几秒,思考块刷屏,zcode 思考 刷屏,深度思考 拆碎,reasoning_content,tool_calls 空数组,腾讯混元,zps daemon,后台运行" />
+  <title>ZCode 敏感内容被拦截 / 思考块碎裂刷屏 / 11151 空消息拒收？本地代理修复腾讯 API 兼容问题</title>
+  <meta name="description" content="解决 ZCode 接入腾讯 Copilot / WorkBuddy 的三大问题：报「系统检测到您当前输入的信息存在敏感内容」的 WAF 误拦截、思考过程碎成几十段的「思考块碎裂」，以及历史空 content 消息触发 11151 整单拒收 / 503 空转重试。本地反向代理自动改写触发审查的 prompt 片段、清洗空消息、规整 SSE 响应，支持后台守护运行，自带可视化管理台，开源免费。" />
+  <meta name="keywords" content="ZCode,腾讯 Copilot,WorkBuddy,zcode workbuddy,zcode 链接 workbuddy,敏感内容,系统检测到您当前输入的信息存在敏感内容,zcode 敏感内容,WAF 误拦截,内容审查,prompt 改写,git 上下文,prompt 注入误报,you will usually use this for PRs,copilot.tencent.com,本地反向代理,zcode 无法使用,思考块碎裂,思考 持续了几秒,思考块刷屏,zcode 思考 刷屏,深度思考 拆碎,reasoning_content,tool_calls 空数组,腾讯混元,11151,a message has empty content,空content,空消息,消息内容为空,503 重试,一直重试,requestFixes,fixEmptyContentMessages,failFastDeterministicErrors,确定性错误,快速失败,zps daemon,后台运行" />
   <link rel="canonical" href="https://sanitize.honlnk.com/" />
   <!-- Open Graph -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://sanitize.honlnk.com/" />
   <meta property="og:site_name" content="zcode-prompt-sanitizer" />
-  <meta property="og:title" content="zcode-prompt-sanitizer · 修复 ZCode 接入腾讯 API 的两大兼容问题" />
-  <meta property="og:description" content="解决 ZCode 接入腾讯 Copilot / WorkBuddy 报「敏感内容」的 WAF 误拦截，以及思考过程碎成几十段的思考块碎裂——本地反向代理改写 prompt 片段、可选规整 SSE 响应，自带可视化管理台。" />
+  <meta property="og:title" content="zcode-prompt-sanitizer · 修复 ZCode 接入腾讯 API 的三大兼容问题" />
+  <meta property="og:description" content="解决 ZCode 接入腾讯 Copilot / WorkBuddy 报「敏感内容」的 WAF 误拦截、思考过程碎成几十段的思考块碎裂，以及空 content 消息触发 11151 整单拒收 / 503 空转重试——本地反向代理改写 prompt 片段、清洗空消息、规整 SSE 响应，自带可视化管理台。" />
   <meta property="og:image" content="https://sanitize.honlnk.com/og.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:locale" content="zh_CN" />
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="zcode-prompt-sanitizer · 修复 ZCode 腾讯 API 两大兼容问题" />
-  <meta name="twitter:description" content="解决 ZCode 接入腾讯 Copilot / WorkBuddy 的 WAF「敏感内容」误拦截和思考块碎裂——本地反向代理改写 prompt 片段、规整 SSE 响应。" />
+  <meta name="twitter:title" content="zcode-prompt-sanitizer · 修复 ZCode 腾讯 API 三大兼容问题" />
+  <meta name="twitter:description" content="解决 ZCode 接入腾讯 Copilot / WorkBuddy 的 WAF「敏感内容」误拦截、思考块碎裂和 11151 空消息拒收——本地反向代理改写 prompt 片段、清洗空消息、规整 SSE 响应。" />
   <meta name="twitter:image" content="https://sanitize.honlnk.com/og.png" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230969DA'/%3E%3Cpath d='M32 9 50 16V30c0 11-7.5 19.5-18 23C21.5 49.5 14 41 14 30V16L32 9Z' fill='none' stroke='white' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M24 22h16l-3 7v3a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3v-3l-3-7Z' fill='none' stroke='white' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M28 35h8M30 39h4' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E" />
   <style>
@@ -265,7 +265,7 @@
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "Cross-platform (Node.js >= 18 / Docker)",
     "url": "https://sanitize.honlnk.com/",
-    "description": "本地反向代理，解决 ZCode 连接腾讯 Copilot / WorkBuddy 的两大兼容问题：因注入的 git 上下文触发 WAF 内容审查、提示存在敏感内容被拦截；以及腾讯 SSE 空 tool_calls 字段导致思考过程碎成几十段。支持后台守护运行，自带可视化管理台。",
+    "description": "本地反向代理，解决 ZCode 连接腾讯 Copilot / WorkBuddy 的三大兼容问题：因注入的 git 上下文触发 WAF 内容审查、提示存在敏感内容被拦截；腾讯 SSE 空 tool_calls 字段导致思考过程碎成几十段；以及历史空 content 消息触发 11151 整单拒收并被包装成 503 导致客户端空转重试。支持后台守护运行，自带可视化管理台。",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
     "license": "https://github.com/honlnk/zcode-prompt-sanitizer/blob/master/LICENSE"
   }
@@ -301,10 +301,18 @@
       },
       {
         "@type": "Question",
-        "name": "ZCode 用腾讯模型时，思考过程碎成几十个「思考 · 持续了几秒」小块怎么办？",
+        "name": "ZCode 用腾讯模型时思考过程碎成几十个「思考 · 持续了几秒」小块怎么办？",
         "acceptedAnswer": {
           "@type": "Answer",
           "text": "这是腾讯 SSE 在每个 chunk 里都携带空的 tool_calls: [] 和 finish_reason: \"\"，触发 ZCode 内置旧版 AI SDK 反复关闭思考块所致。开启 zcode-prompt-sanitizer 的响应修复开关（配置 responseFixes.stripEmptyDeltaFields: true，或在管理台一键开启），代理会在转发时剥除这些空字段，思考恢复为完整的一块。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "请求一直重试好几分钟才失败，或报 400 / 11151 a message has empty content 怎么办？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "这是会话历史里存在 content 为空的消息（纯工具调用轮的 content: null、失败回合残留的空白 assistant 消息、空的 tool 结果等）触发了腾讯上游错误 11151。宽松端点（如 GLM）容忍这类消息，但腾讯会拒收整条请求，账号池网关再把它包装成 503，ZCode 就会按可重试错误退避重试数分钟。zcode-prompt-sanitizer 默认开启 requestFixes.fixEmptyContentMessages：转发前给带 tool_calls 或 role=tool 的空消息补空格占位、把彻底空白的消息删除；同时默认开启 responseFixes.failFastDeterministicErrors，把命中 11151 / empty content 签名的 5xx 错误改写为不可重试的 400（附 x-zps-rewritten-status 响应头），让失败在几秒内暴露。"
         }
       },
       {
@@ -358,9 +366,9 @@
 
   <!-- Hero -->
   <div class="container hero">
-    <span class="hero-badge">本地代理 · 开源 · 零侵入 · v0.3.1</span>
+    <span class="hero-badge">本地代理 · 开源 · 零侵入 · v0.5.0</span>
     <h1>让 ZCode <span class="grad">不再被 WAF 误拦</span></h1>
-    <p>一个本地反向代理，在请求到达第三方 API 供应商之前，<strong>自动改写</strong> ZCode 注入的 git 上下文等触发内容审查的 prompt 片段。改写规则完全可配置，SSE 流式透传，支持后台守护运行，自带可视化管理台。v0.3 起还可<strong>修复腾讯「思考块碎裂」</strong>问题。</p>
+    <p>一个本地反向代理，在请求到达第三方 API 供应商之前，<strong>自动改写</strong> ZCode 注入的 git 上下文等触发内容审查的 prompt 片段。改写规则完全可配置，SSE 流式透传，支持后台守护运行，自带可视化管理台。v0.3 起还可<strong>修复腾讯「思考块碎裂」</strong>，v0.4 起自动<strong>清洗空 content 消息</strong>并把 11151 确定性错误快速失败。</p>
     <div class="install-cmd">
       <span class="prompt">$</span>
       <code>npx @honlnk/zcode-prompt-sanitizer</code>
@@ -376,8 +384,8 @@
   <section id="problem">
     <div class="container">
       <p class="section-title">问题</p>
-      <h2>接入腾讯 API 的两个已知问题</h2>
-      <p class="section-desc">ZCode 直连腾讯 Copilot / WorkBuddy 时，除了众所周知的「敏感内容」拦截，还有一个隐蔽的思考展示问题。两者都与你的输入无关，也都不需要改 ZCode 代码即可修复。</p>
+      <h2>接入腾讯 API 的三个已知问题</h2>
+      <p class="section-desc">ZCode 直连腾讯 Copilot / WorkBuddy 时，除了众所周知的「敏感内容」拦截，还有两个隐蔽问题：思考展示碎裂，以及空 content 消息触发 11151 整单拒收、被包装成 503 后空转重试。三者都与你的输入无关，也都不需要改 ZCode 代码即可修复。</p>
 
       <h3>问题一：WAF 误拦截 —— 发任何消息都报「敏感内容」</h3>
       <p>当你在 ZCode 中使用第三方 API 供应商（如腾讯 Copilot / WorkBuddy）时，<strong>在 git 项目里发任何消息都会被拦截</strong>，返回「检测到敏感内容」。这不是你的内容有问题——是 WAF 的误报。</p>
@@ -419,6 +427,31 @@
       <div class="callout callout-warn">
         <strong>根因：</strong>腾讯在每个 SSE chunk 里带上空的 <code>tool_calls: []</code> 和 <code>finish_reason: ""</code>。ZCode 捆绑的旧版 Vercel AI SDK 用 <code>!= null</code> 判断字段是否存在——空数组和空字符串都"非 null"，于是<strong>每个 chunk 都触发一次「思考结束」</strong>。新版 AI SDK 已修复此问题，但 ZCode 内置的仍是旧逻辑。
       </div>
+
+      <h3>问题三：空 content 消息触发 11151 —— 整单拒收，或被包装成 503 空转重试</h3>
+      <p>切换过供应商（比如先用 GLM 再用腾讯 WorkBuddy）的会话，历史里常常带着 <code>content</code> 为空的消息：<strong>纯工具调用轮</strong>（<code>content: null</code> + <code>tool_calls</code>）、失败回合残留的<strong>空白 assistant</strong>、以及<strong>空的 tool 结果</strong>。宽松端点（GLM）照单全收，但腾讯会因此拒收<strong>整条请求</strong>。</p>
+
+      <div class="diagram">
+        <span class="label-muted">会话历史里混着空 content 消息：</span><br>
+        <span class="label-bad">│ { "role": "assistant", "content": null, "tool_calls": [...] }</span><br>
+        <span class="label-bad">│ { "role": "assistant", "content": "" }  /  { "role": "tool", "content": "" }</span><br>
+        <span class="label-muted">│</span><br>
+        <span class="label-muted">上游：</span><span class="label-bad">400 {"code":11151,"msg":"a message has empty content, please check the conversation history and retry"}</span><br>
+        <span class="label-muted">账号池网关把 400 包装成</span> <span class="label-bad">503</span> <span class="label-muted">→ ZCode 当可重试错误退避重试数分钟</span><br>
+        <span class="label-muted">│</span><br>
+        <span class="label-muted">结果：</span><span class="label-bad">一条永远不可能成功的请求，耗尽整个账号池</span>
+      </div>
+
+      <div class="callout callout-warn">
+        <strong>根因：</strong>腾讯严格校验每条消息的 <code>content</code> 非空，任意一条为空就拒收整单（错误码 <code>11151</code>，提示 <code>a message has empty content</code>）。而前面的账号池网关又把确定性 400 包成可重试的 <code>503</code>，客户端于是按退避策略重试数分钟——上游自己都在返回里标了 <code>retry_policy:{"retry":false}</code>。
+      </div>
+
+      <h4>两类「毒消息」的处理方式</h4>
+      <ul class="feature-list">
+        <li><strong>纯工具调用轮 / 空 tool 结果</strong>（<code>content</code> 空 + 有 <code>tool_calls</code>/<code>function_call</code>，或 role 为 <code>tool</code>）→ 补一个 <code>" "</code> 占位符。不能删：删了会孤儿化后面的 tool 结果，换一种拒收理由。</li>
+        <li><strong>彻底空白消息</strong>（<code>assistant</code>/<code>system</code>/<code>user</code> 且无工具调用）→ 整条删除，零信息量。纯空白字符串（whitespace-only）不动。</li>
+        <li>其余消息字节不动；嗅探与清洗只发生在代理内部，不影响模型理解。</li>
+      </ul>
     </div>
   </section>
 
@@ -433,10 +466,12 @@
         <span class="label-muted">ZCode</span> <span class="arrow">──►</span> [<span class="label-good">sanitizer :18790</span>] <span class="arrow">──►</span> 供应商 (copilot.tencent.com)<br>
         <span class="label-muted">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span> <span class="label-muted">│</span><br>
         <span class="label-muted">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span> <span class="label-muted">├─ 解析 JSON 请求体</span><br>
+        <span class="label-muted">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span> <span class="label-muted">├─ 清洗空 content 消息（删空白 / 补占位，修复 11151）</span><br>
         <span class="label-muted">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span> <span class="label-muted">├─ 对 content / reasoning_content 做精确字符串替换（按 role 作用域）</span><br>
         <span class="label-muted">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span> <span class="label-muted">├─ 重建请求体并转发</span><br>
         <span class="label-muted">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span> <span class="label-good">└─ SSE 响应逐 chunk 透传，不缓冲</span><br>
-        <span class="label-muted">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span> <span class="label-muted">&nbsp;&nbsp;&nbsp;└─ 可选：剥除空 tool_calls / 空 finish_reason（修复思考块碎裂）</span>
+        <span class="label-muted">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span> <span class="label-muted">&nbsp;&nbsp;&nbsp;├─ 可选：剥除空 tool_calls / 空 finish_reason（修复思考块碎裂）</span><br>
+        <span class="label-muted">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span> <span class="label-muted">&nbsp;&nbsp;&nbsp;└─ 确定性 5xx 错误（11151）改写为 400，快速失败</span>
       </div>
 
       <h3>核心特性</h3>
@@ -452,9 +487,14 @@
           <p>响应用 pipe 逐 chunk 流式转发，不缓冲完整响应。可选开启响应规整，顺带修复思考块碎裂。</p>
         </div>
         <div class="feature-card">
+          <div class="icon">🧹</div>
+          <h4>空消息清洗（Request Fixes）</h4>
+          <p>转发前删掉空白消息、给纯工具调用轮补占位符，彻底消除 11151「a message has empty content」整单拒收。默认开启。</p>
+        </div>
+        <div class="feature-card">
           <div class="icon">🎛️</div>
           <h4>可视化管理台</h4>
-          <p>自带 Dashboard 网页：实时匹配统计、在线增删改规则、响应修复开关，改动即时生效并持久化。</p>
+          <p>自带 Dashboard 网页：实时匹配统计、在线增删改规则、请求/响应修复开关，改动即时生效并持久化。</p>
         </div>
         <div class="feature-card">
           <div class="icon">⚙️</div>
@@ -479,6 +519,33 @@
 responseFixes:
   stripEmptyDeltaFields: true   # 修复腾讯思考块碎裂，默认 false</code></pre>
       <p>也可以打开管理台（<code>http://127.0.0.1:18790/__zps__</code>），在 <strong>Response Fixes</strong> 区域一键开关——即时生效，并自动写回配置文件持久化。</p>
+
+      <h3>默认开启：请求侧空消息清洗 + 确定性错误快速失败</h3>
+      <p>针对上面的「问题三」，代理内置两项<strong>默认开启</strong>的修复，无需任何配置：</p>
+      <table>
+        <thead>
+          <tr><th>开关</th><th>默认</th><th>作用</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>requestFixes.fixEmptyContentMessages</code></td>
+            <td>开</td>
+            <td>转发前清洗空 content 消息：带 <code>tool_calls</code>/<code>function_call</code> 的空 content 和空 <code>tool</code> 消息补一个 <code>" "</code> 占位符（避免孤儿化后续 tool 结果）；彻底空白的 <code>assistant</code>/<code>system</code>/<code>user</code> 消息整条删除。纯空白字符串不动。</td>
+          </tr>
+          <tr>
+            <td><code>responseFixes.failFastDeterministicErrors</code></td>
+            <td>开</td>
+            <td>当 <code>≥500</code> 的 JSON 错误体（≤ 64 KB）命中确定性签名（<code>11151</code> / <code>empty content</code>），改写为<strong>不可重试的 400</strong>，响应体原样保留，并附 <code>x-zps-rewritten-status</code> 头记录原始状态码。真正的瞬时错误（账号池无可用账号、限流）不会被改写。</td>
+          </tr>
+        </tbody>
+      </table>
+      <pre><code># ~/.zcode-prompt-sanitizer/config.yaml（以下均为默认值，通常无需显式配置）
+requestFixes:
+  fixEmptyContentMessages: true     # 默认开
+
+responseFixes:
+  failFastDeterministicErrors: true # 默认开</code></pre>
+      <p>两项开关都可以在管理台（<code>http://127.0.0.1:18790/__zps__</code>）的 <strong>Request Fixes</strong> / <strong>Response Fixes</strong> 区域一键开关。开启 <code>--verbose</code> 时，日志会用 <code>[req-fix: -N +M]</code> 标注删除/补齐的消息数，用 <code>[rewritten: 503→400]</code> 标注状态码改写。完整的前后对比示例见 <a href="https://github.com/honlnk/zcode-prompt-sanitizer/blob/master/examples/empty-content-fix.example.md" target="_blank" rel="noopener">examples/empty-content-fix.example.md</a>。</p>
     </div>
   </section>
 
@@ -608,7 +675,10 @@ upstreams:
 
 # 可选：修复腾讯「思考块碎裂」（默认关，也可在管理台一键开关）
 responseFixes:
-  stripEmptyDeltaFields: true</code></pre>
+  stripEmptyDeltaFields: true
+  # 确定性错误快速失败（11151 → 400）默认开，无需配置
+# requestFixes:
+#   fixEmptyContentMessages: true   # 空 content 消息清洗，默认开</code></pre>
 
       <h3>3. 修改 ZCode 的 provider 地址</h3>
       <p>在 ZCode 设置里，把供应商的 Base URL 从真实地址改成代理地址：</p>
@@ -651,7 +721,7 @@ zps --stop     # 优雅停止（通过 pidfile 发送 SIGTERM）</code></pre>
     <div class="container">
       <p class="section-title">常见问题</p>
       <h2>ZCode 接入腾讯 API · 常见问题</h2>
-      <p class="section-desc">关于「系统检测到您当前输入的信息存在敏感内容」的 WAF 误拦截、以及思考块碎裂的高频疑问。</p>
+      <p class="section-desc">关于「系统检测到您当前输入的信息存在敏感内容」的 WAF 误拦截、思考块碎裂、以及 11151 空消息拒收 / 503 空转重试的高频疑问。</p>
 
       <h3>为什么 ZCode 连接 WorkBuddy 后提示「系统检测到您当前输入的信息存在敏感内容」？</h3>
       <p>这是<strong>腾讯 WAF 的误报</strong>，不是你输入的内容有问题。根因是 ZCode 在 git 项目里发消息时，会自动把 git 上下文拼进 system prompt，其中 <code>"Main branch (you will usually use this for PRs)"</code> 这句被 WAF 模式匹配成 prompt 注入 / 越狱语句，整个请求在网关层就被拦下，模型根本没处理（被拦请求的 <code>tokens = 0</code>）。</p>
@@ -667,6 +737,12 @@ zps --stop     # 优雅停止（通过 pidfile 发送 SIGTERM）</code></pre>
 
       <h3>ZCode 用腾讯模型时，思考过程碎成几十个「思考 · 持续了几秒」小块，怎么修复？</h3>
       <p>这不是模型的问题，也不是你的设置问题。腾讯的 SSE 响应在<strong>每个 chunk</strong> 里都携带空的 <code>tool_calls: []</code> 和 <code>finish_reason: ""</code>；ZCode 内置的旧版 AI SDK 用 <code>!= null</code> 判断字段是否存在，空数组和空字符串都"非 null"，于是每个 chunk 都触发一次「思考结束」，思考被切成一个个 token 大小的碎片。开启本工具的<strong>响应修复开关</strong>即可：管理台 Response Fixes 一键打开，或在配置里设 <code>responseFixes.stripEmptyDeltaFields: true</code>，代理转发时剥除这些空字段，思考恢复为完整的一块。</p>
+
+      <h3>请求一直重试好几分钟才失败，或报 11151「a message has empty content」怎么办？</h3>
+      <p>这是会话历史里存在 <code>content</code> 为空的消息（纯工具调用轮的 <code>content: null</code>、失败回合残留的空白 assistant 消息、空的 tool 结果等）触发了腾讯上游错误 <code>11151</code>。宽松端点（如 GLM）容忍这类消息，但腾讯会拒收<strong>整条请求</strong>；账号池网关再把确定性 400 包装成 <code>503</code>，ZCode 就按可重试错误退避重试数分钟。本工具<strong>默认开启</strong>两项修复即可解决：<code>requestFixes.fixEmptyContentMessages</code> 在转发前清洗空消息（补占位或删除），<code>responseFixes.failFastDeterministicErrors</code> 把命中 <code>11151</code>/<code>empty content</code> 签名的 5xx 错误改写为不可重试的 400（附 <code>x-zps-rewritten-status</code> 响应头），让失败在几秒内暴露。两项都可在管理台一键开关。</p>
+
+      <h3>空 content 消息清洗会改动我的对话内容吗？</h3>
+      <p>只动「空」消息：带 <code>tool_calls</code>/<code>function_call</code> 的空 content 和空的 <code>tool</code> 消息补一个空格占位符（保留 tool 调用配对），彻底空白的 <code>assistant</code>/<code>system</code>/<code>user</code> 消息整条删除。真正有内容的消息（包括纯空白字符串）字节不动，模型看到的内容不受影响。</p>
 
       <h3>如何让代理在后台常驻运行？</h3>
       <p>用守护模式启动：<code>zps --daemon</code>（或 <code>npx @honlnk/zcode-prompt-sanitizer@latest --daemon</code>），打印启动信息后终端立即可用，关闭终端代理也继续运行；<code>zps --stop</code> 优雅停止。日志写入 <code>~/.zcode-prompt-sanitizer/zps.log</code>，超过 5MB 自动轮转，只保留两代。</p>
